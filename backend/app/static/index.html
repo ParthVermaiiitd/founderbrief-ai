@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FounderBrief AI — MVP &amp; GTM Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center px-4 py-10">
+  <main class="w-full max-w-2xl space-y-6">
+    <header class="space-y-2">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-medium">
+        FastAPI + Gemini + GitHub Actions CI/CD + Android Client
+      </div>
+      <h1 class="text-3xl font-bold tracking-tight">FounderBrief AI</h1>
+      <p class="text-slate-400 text-sm">
+        Turn a raw startup idea into a structured Problem Statement, Week-1 MVP Scope, GTM First Step, and Top Risk.
+      </p>
+    </header>
+
+    <form id="brief-form" class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 shadow-lg">
+      <div>
+        <label for="idea" class="block text-sm font-medium text-slate-300 mb-1.5">Your Startup / Product Idea</label>
+        <textarea
+          id="idea"
+          rows="4"
+          required
+          minlength="10"
+          placeholder="e.g., An AI copilot for independent clinics in India that turns voice notes into structured patient follow-ups on WhatsApp..."
+          class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        ></textarea>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <label for="stage" class="text-sm text-slate-300">Stage:</label>
+          <select
+            id="stage"
+            class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="idea">Idea</option>
+            <option value="mvp">Early MVP</option>
+            <option value="scaling">Scaling</option>
+          </select>
+        </div>
+        <button
+          id="submit-btn"
+          type="submit"
+          class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 font-medium text-sm transition cursor-pointer"
+        >
+          Generate Brief
+        </button>
+      </div>
+    </form>
+
+    <div id="error-box" class="hidden rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 px-4 py-3 text-sm"></div>
+
+    <section id="result-box" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div>
+        <h2 class="text-xs uppercase tracking-wider text-indigo-400 font-semibold">Problem Statement</h2>
+        <p id="res-problem" class="mt-1 text-sm text-slate-200"></p>
+      </div>
+      <div>
+        <h2 class="text-xs uppercase tracking-wider text-indigo-400 font-semibold">Target User</h2>
+        <p id="res-user" class="mt-1 text-sm text-slate-200"></p>
+      </div>
+      <div>
+        <h2 class="text-xs uppercase tracking-wider text-indigo-400 font-semibold">Week-1 MVP Features</h2>
+        <ul id="res-features" class="mt-1 list-disc list-inside text-sm text-slate-200 space-y-1"></ul>
+      </div>
+      <div>
+        <h2 class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">GTM First Step</h2>
+        <p id="res-gtm" class="mt-1 text-sm text-slate-200"></p>
+      </div>
+      <div>
+        <h2 class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Top Risk</h2>
+        <p id="res-risk" class="mt-1 text-sm text-slate-200"></p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("brief-form");
+    const submitBtn = document.getElementById("submit-btn");
+    const errorBox = document.getElementById("error-box");
+    const resultBox = document.getElementById("result-box");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBox.classList.add("hidden");
+      resultBox.classList.add("hidden");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Analyzing...";
+
+      try {
+        const resp = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            idea: document.getElementById("idea").value.trim(),
+            stage: document.getElementById("stage").value,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || "Request failed");
+        }
+        document.getElementById("res-problem").textContent = data.problem_statement;
+        document.getElementById("res-user").textContent = data.target_user;
+        document.getElementById("res-gtm").textContent = data.gtm_first_step;
+        document.getElementById("res-risk").textContent = data.top_risk;
+
+        const list = document.getElementById("res-features");
+        list.innerHTML = "";
+        (data.mvp_features || []).forEach((feat) => {
+          const li = document.createElement("li");
+          li.textContent = feat;
+          list.appendChild(li);
+        });
+
+        resultBox.classList.remove("hidden");
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Generate Brief";
+      }
+    });
+  </script>
+</body>
+</html>
